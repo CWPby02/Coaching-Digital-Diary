@@ -1,17 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Clock3, Pencil, Plus, Save, Settings2, Trash2, X } from 'lucide-react'
-import { loadClassPlans, saveClassPlans, type ClassPlan, type FeeType } from './lib/coachingConfig'
+import { type ClassPlan, type FeeType } from './lib/coachingConfig'
+import { useCloudCollection } from './lib/useCloudCollection'
 
 export default function SettingsManagement() {
-  const [plans, setPlans] = useState<ClassPlan[]>(loadClassPlans)
+  const { items: plans, save: savePlan, remove: removePlan, loading, error: cloudError } = useCloudCollection<ClassPlan>('classPlans')
   const [name, setName] = useState('')
   const [feeType, setFeeType] = useState<FeeType>('Monthly')
   const [feeAmount, setFeeAmount] = useState('')
   const [batchText, setBatchText] = useState('')
   const [error, setError] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
-
-  useEffect(() => { saveClassPlans(plans) }, [plans])
 
   function startEdit(plan: ClassPlan) {
     setEditingId(plan.id)
@@ -31,7 +30,7 @@ export default function SettingsManagement() {
     setError('')
   }
 
-  function addClass(event: FormEvent<HTMLFormElement>) {
+  async function addClass(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const batches = Array.from(new Set(batchText.split(',').map(value => value.trim()).filter(Boolean)))
     if (!name.trim() || Number(feeAmount) <= 0 || batches.length === 0) {
@@ -42,16 +41,19 @@ export default function SettingsManagement() {
       setError('This class is already added.')
       return
     }
-    if (editingId) {
-      setPlans(current => current.map(plan => plan.id === editingId ? { ...plan, name: name.trim(), feeType, feeAmount: Number(feeAmount), batches } : plan))
-    } else {
-      setPlans(current => [...current, { id: crypto.randomUUID(), name: name.trim(), feeType, feeAmount: Number(feeAmount), batches }])
+    const plan: ClassPlan = { id: editingId ?? crypto.randomUUID(), name: name.trim(), feeType, feeAmount: Number(feeAmount), batches }
+    try {
+      await savePlan(plan)
+      cancelEdit()
+    } catch {
+      setError('Could not save class settings to cloud. Check your connection and Firestore Rules.')
     }
-    cancelEdit()
   }
 
   return <section className="student-workspace">
     <div className="student-page-heading"><div><span className="student-kicker">COACHING CONFIGURATION</span><h1>Settings</h1><p>Set each class fee and its available batch timings once.</p></div></div>
+    {cloudError && <p className="student-form-error" role="alert">{cloudError}</p>}
+    {loading && <p className="student-local-note">Loading class settings from cloud…</p>}
     <form className="student-form-card class-setup-form" onSubmit={addClass}>
       <div className="student-form-title"><div><h2><Settings2 size={17}/> {editingId ? 'Edit class & fee setup' : 'Class & fee setup'}</h2><p>{editingId ? 'Update the fee and batch timings for this class.' : 'These settings will automatically fill the student registration form.'}</p></div></div>
       <div className="student-form-grid class-setup-grid">
@@ -61,12 +63,12 @@ export default function SettingsManagement() {
         <label className="student-field class-batch-input">Batch times *<input value={batchText} onChange={e => setBatchText(e.target.value)} placeholder="e.g. 7:00 AM, 4:00 PM, 6:00 PM" required /><small>Separate multiple batch times with commas.</small></label>
       </div>
       {error && <p className="student-form-error" role="alert">{error}</p>}
-      <div className="student-form-actions"><span>Saved on this device. Use sample data until secure cloud access is ready.</span>{editingId && <button type="button" className="secondary-button" onClick={cancelEdit}><X size={15}/> Cancel</button>}<button type="submit" className="student-add-button">{editingId ? <><Save size={16}/> Update class</> : <><Plus size={16}/> Save class setup</>}</button></div>
+      <div className="student-form-actions"><span>Saved to your signed-in Firebase account.</span>{editingId && <button type="button" className="secondary-button" onClick={cancelEdit}><X size={15}/> Cancel</button>}<button type="submit" className="student-add-button">{editingId ? <><Save size={16}/> Update class</> : <><Plus size={16}/> Save class setup</>}</button></div>
     </form>
     <div className="student-list-card class-plan-list">
       <div className="student-list-heading"><div><h2>Configured classes</h2><p>{plans.length} class plan{plans.length === 1 ? '' : 's'} available</p></div><span><Clock3 size={15}/> Batch timings</span></div>
-      {plans.length ? <div className="class-plan-grid">{plans.map(plan => <article className="class-plan-card" key={plan.id}><div className="class-plan-top"><div><strong>{plan.name}</strong><span>{plan.feeType} fee · ₹{plan.feeAmount.toLocaleString('en-IN')}</span></div><div className="class-plan-controls"><button type="button" aria-label={'Edit ' + plan.name} title="Edit class" onClick={() => startEdit(plan)}><Pencil size={15}/></button><button type="button" aria-label={'Delete ' + plan.name} title="Delete class" onClick={() => { setPlans(current => current.filter(item => item.id !== plan.id)); if (editingId === plan.id) cancelEdit() }}><Trash2 size={16}/></button></div></div><div className="class-batch-list">{plan.batches.map(batch => <span key={batch}><Clock3 size={13}/>{batch}</span>)}</div></article>)}</div> : <div className="student-empty"><div><Settings2 size={23}/></div><strong>No class setup yet</strong><span>Add a class, fee and its batch timings above.</span></div>}
+      {plans.length ? <div className="class-plan-grid">{plans.map(plan => <article className="class-plan-card" key={plan.id}><div className="class-plan-top"><div><strong>{plan.name}</strong><span>{plan.feeType} fee · ₹{plan.feeAmount.toLocaleString('en-IN')}</span></div><div className="class-plan-controls"><button type="button" aria-label={'Edit ' + plan.name} title="Edit class" onClick={() => startEdit(plan)}><Pencil size={15}/></button><button type="button" aria-label={'Delete ' + plan.name} title="Delete class" onClick={async () => { try { await removePlan(plan.id); if (editingId === plan.id) cancelEdit() } catch { setError('Could not delete this class from cloud.') } }}><Trash2 size={16}/></button></div></div><div className="class-batch-list">{plan.batches.map(batch => <span key={batch}><Clock3 size={13}/>{batch}</span>)}</div></article>)}</div> : <div className="student-empty"><div><Settings2 size={23}/></div><strong>No class setup yet</strong><span>Add a class, fee and its batch timings above.</span></div>}
     </div>
-    <p className="student-local-note">Class plans are currently stored on this device only. Existing student records will not be changed automatically if you later edit a class plan.</p>
+    <p className="student-local-note">Class plans are stored in Firebase. Editing a class plan does not automatically rewrite existing student fee snapshots.</p>
   </section>
 }
