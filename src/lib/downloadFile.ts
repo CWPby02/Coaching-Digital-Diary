@@ -2,18 +2,26 @@ import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 
-function base64Utf8(value: string) {
-  const bytes = new TextEncoder().encode(value)
+function bytesToBase64(bytes: Uint8Array) {
   let binary = ''
-  bytes.forEach(byte => { binary += String.fromCharCode(byte) })
+  const chunkSize = 0x8000
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
+  }
   return btoa(binary)
 }
 
 export async function downloadTextFile(filename: string, content: string, mimeType: string) {
+  const blob = new Blob(['\uFEFF', content], { type: mimeType })
+  return downloadBlobFile(filename, blob)
+}
+
+export async function downloadBlobFile(filename: string, blob: Blob) {
   if (Capacitor.isNativePlatform()) {
+    const bytes = new Uint8Array(await blob.arrayBuffer())
     const saved = await Filesystem.writeFile({
       path: filename,
-      data: base64Utf8(content),
+      data: bytesToBase64(bytes),
       directory: Directory.Cache,
       recursive: true,
     })
@@ -21,12 +29,11 @@ export async function downloadTextFile(filename: string, content: string, mimeTy
       title: filename,
       text: filename,
       url: saved.uri,
-      dialogTitle: 'Save or share your report',
+      dialogTitle: 'Save or share your file',
     })
     return
   }
 
-  const blob = new Blob(['\\uFEFF', content], { type: mimeType })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -35,5 +42,5 @@ export async function downloadTextFile(filename: string, content: string, mimeTy
   document.body.appendChild(link)
   link.click()
   link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500)
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
