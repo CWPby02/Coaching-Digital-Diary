@@ -118,6 +118,6 @@ export default function FeesManagement() {
       })}</div> : <div className="student-empty"><div><Wallet size={23}/></div><strong>{students.length ? 'No matching fee records' : 'No students added yet'}</strong><span>Add students first; their class fee will appear here.</span></div>}
     </div>
     {error && <p className="student-form-error" role="alert">{error}</p>}
-    <p className="student-local-note">Payment history is saved to your Firebase account. A PDF receipt is generated after each successful payment and can be downloaded again from Payment receipts.</p>
+    <p className="student-local-note">Payment details stay in Firebase. Receipt PDFs are generated only when you share them; no receipt PDF is uploaded to Firebase.</p>
   </section>
 }
