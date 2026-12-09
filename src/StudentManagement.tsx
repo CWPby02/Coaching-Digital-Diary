@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { ArrowLeft, CalendarDays, ChevronRight, Plus, Search, UserRound, Users, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Plus, Search, UserRound, Users, X } from 'lucide-react'
 
 type FeeType = 'Monthly' | 'Yearly' | 'Course'
 type StudentStatus = 'Active' | 'Completed' | 'Left'
