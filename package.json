@@ -18,7 +18,8 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "@capacitor/filesystem": "^7.1.5",
-    "@capacitor/share": "^7.0.2"
+    "@capacitor/share": "^7.0.2",
+    "jspdf": "^3.0.4"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
