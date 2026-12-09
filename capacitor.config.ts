@@ -4,7 +4,6 @@ const config: CapacitorConfig = {
   appId: 'in.cwp.coachingdigitaldiary',
   appName: 'Coaching Digital Diary',
   webDir: 'dist',
-  bundledWebRuntime: false,
 }
 
 export default config
