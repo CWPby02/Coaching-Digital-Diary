@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { loadLocalData, saveLocalData } from './lib/localStorage'
-import { loadClassPlans, type FeeType } from './lib/coachingConfig'
+import { useMemo, useState, type FormEvent } from 'react'
+import { type FeeType, type ClassPlan } from './lib/coachingConfig'
+import { useCloudCollection } from './lib/useCloudCollection'
 import { ArrowLeft, ChevronRight, Plus, Search, UserRound, Users, X } from 'lucide-react'
 
 type StudentStatus = 'Active' | 'Completed' | 'Left'
@@ -15,11 +15,11 @@ const emptyForm = {
   aadhaar: '', feeType: 'Monthly' as FeeType, feeAmount: '', courseDuration: '',
   courseStart: '', courseEnd: '', admissionFee: '', totalCourseFee: '', paidAmount: '',
 }
-const STUDENTS_STORAGE_KEY = 'cwp-coaching-diary:students:v1'
 const money = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0)
 
 export default function StudentManagement() {
-  const [students, setStudents] = useState<Student[]>(() => loadLocalData<Student[]>(STUDENTS_STORAGE_KEY, []))
+  const { items: students, save: saveStudentCloud, loading: studentsLoading, error: cloudError } = useCloudCollection<Student>('students')
+  const { items: classPlans } = useCloudCollection<ClassPlan>('classPlans')
   const [form, setForm] = useState(emptyForm)
   const [showForm, setShowForm] = useState(false)
   const [selected, setSelected] = useState<Student | null>(null)
@@ -27,14 +27,7 @@ export default function StudentManagement() {
   const [classFilter, setClassFilter] = useState('All')
   const [statusFilter, setStatusFilter] = useState('All')
   const [error, setError] = useState('')
-  const [storageWarning, setStorageWarning] = useState('')
-  const classPlans = useMemo(() => loadClassPlans(), [])
   const selectedClassPlan = classPlans.find(plan => plan.name === form.className)
-
-  useEffect(() => {
-    const result = saveLocalData(STUDENTS_STORAGE_KEY, students)
-    setStorageWarning(result ? '' : 'Could not save on this device. Check browser storage space or settings.')
-  }, [students])
 
   const classes = useMemo(() => Array.from(new Set(students.map(s => s.className).filter(Boolean))), [students])
   const filtered = students.filter(s => {
@@ -46,7 +39,7 @@ export default function StudentManagement() {
   function update<K extends keyof typeof emptyForm>(key: K, value: typeof emptyForm[K]) {
     setForm(prev => ({ ...prev, [key]: value }))
   }
-  function saveStudent(event: FormEvent<HTMLFormElement>) {
+  async function saveStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     if (!form.name.trim() || !/^\d{10}$/.test(form.mobile) || !form.father.trim() || !form.className.trim() || !form.batch.trim() || !form.aadhaar.trim()) {
@@ -64,9 +57,13 @@ export default function StudentManagement() {
       totalCourseFee: Number(form.totalCourseFee || 0), paidAmount: Number(form.paidAmount || 0),
       status: 'Active', createdAt: new Date().toISOString(),
     }
-    setStudents(prev => [student, ...prev])
-    setForm(emptyForm)
-    setShowForm(false)
+    try {
+      await saveStudentCloud(student)
+      setForm(emptyForm)
+      setShowForm(false)
+    } catch {
+      setError('Could not save to cloud. Check your internet connection and Firestore Rules.')
+    }
   }
   const field = (label: string, key: keyof typeof emptyForm, type = 'text', required = false, placeholder = '') => (
     <label className="student-field">{label}{required && <i>*</i>}
@@ -91,7 +88,7 @@ export default function StudentManagement() {
           {selected.feeType === 'Course' ? <><dt>Course duration</dt><dd>{selected.courseDuration || '—'}</dd><dt>Course dates</dt><dd>{selected.courseStart || '—'} to {selected.courseEnd || '—'}</dd><dt>Total course fee</dt><dd>{money(selected.totalCourseFee)}</dd><dt>Admission fee</dt><dd>{money(selected.admissionFee)}</dd><dt>Paid amount</dt><dd>{money(selected.paidAmount)}</dd><dt>Remaining</dt><dd className="student-balance">{money(balance)}</dd></> : <><dt>{selected.feeType} fee</dt><dd>{money(selected.feeAmount)}</dd></>}
         </dl></article>
       </div>
-      <p className="student-local-note">Preview records are saved on this device. Only the last four Aadhaar digits are saved; full Aadhaar is not stored.</p>
+      <p className="student-local-note">Student records are stored in your signed-in Firebase account. Full Aadhaar is never stored.</p>
     </section>
   }
 
@@ -115,17 +112,18 @@ export default function StudentManagement() {
       <div className="student-fee-section"><div><h3>Assigned fee</h3><p>Fee type and amount are filled from the selected class settings.</p></div><div className="assigned-fee"><strong>{form.feeType}</strong><b>{form.feeAmount ? money(Number(form.feeAmount)) : '—'}</b><small>{selectedClassPlan ? 'Auto-filled from ' + selectedClassPlan.name : 'Select a class to load its fee'}</small></div></div>
       {form.feeType === 'Course' && <div className="student-form-grid fee-fields">{field('Course duration', 'courseDuration', 'text', true, 'e.g. 6 months')}{field('Course start date', 'courseStart', 'date', true)}{field('Course end date', 'courseEnd', 'date', true)}{field('Admission fee (₹)', 'admissionFee', 'number')}{field('Total course fee (₹)', 'totalCourseFee', 'number', true)}{field('Paid amount (₹)', 'paidAmount', 'number')}</div>}
       {error && <p className="student-form-error" role="alert">{error}</p>}
-      <div className="student-form-actions"><span>Saved on this device only. Use test data until secure Firebase is ready.</span><button type="submit" className="student-add-button">Save preview record</button></div>
+      <div className="student-form-actions"><span>Saved to your signed-in Firebase account.</span><button type="submit" className="student-add-button">Save student</button></div>
     </form>}
-    {storageWarning && <p className="student-form-error" role="alert">{storageWarning}</p>}
+    {cloudError && <p className="student-form-error" role="alert">{cloudError}</p>}
+    {studentsLoading && <p className="student-local-note">Loading student records from secure cloud…</p>}
     <div className="student-toolbar"><div className="student-search"><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name, mobile or father name"/></div>
       <select aria-label="Filter by class" value={classFilter} onChange={e => setClassFilter(e.target.value)}><option>All</option>{classes.map(c => <option key={c}>{c}</option>)}</select>
       <select aria-label="Filter by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option>All</option><option>Active</option><option>Completed</option><option>Left</option></select>
     </div>
-    <div className="student-list-card"><div className="student-list-heading"><div><h2>Student directory</h2><p>{students.length} preview record{students.length === 1 ? '' : 's'} in this session</p></div><span><Users size={15}/> {filtered.length} shown</span></div>
+    <div className="student-list-card"><div className="student-list-heading"><div><h2>Student directory</h2><p>{students.length} cloud record{students.length === 1 ? '' : 's'}</p></div><span><Users size={15}/> {filtered.length} shown</span></div>
       {filtered.length ? <div className="student-table-wrap"><table className="student-table"><thead><tr><th>Student</th><th>Class / Batch</th><th>Fee plan</th><th>Status</th><th></th></tr></thead><tbody>{filtered.map(s => <tr key={s.id}><td><strong>{s.name}</strong><small>{s.mobile}</small></td><td>{s.className}<small>{s.batch || 'Batch not set'}</small></td><td>{s.feeType}<small>{s.feeType === 'Course' ? money(s.totalCourseFee) : money(s.feeAmount)}</small></td><td><span className="student-status">{s.status}</span></td><td><button className="student-view" onClick={() => setSelected(s)}>View <ChevronRight size={14}/></button></td></tr>)}</tbody></table></div> :
         <div className="student-empty"><div><Users size={23}/></div><strong>{students.length ? 'No matching students' : 'No student records yet'}</strong><span>{students.length ? 'Try changing the search or filters.' : 'Add a student to preview the directory and profile.'}</span>{!students.length && <button onClick={() => setShowForm(true)} className="student-add-button"><Plus size={16}/> Add first student</button>}</div>}
     </div>
-    <p className="student-local-note">Privacy note: Full Aadhaar is used only while this form is open and is not saved. Only its last four digits are stored locally. Use dummy data until Firebase security is configured.</p>
+    <p className="student-local-note">Privacy note: Only the last four Aadhaar digits are stored. Do not enter sensitive information that is not necessary for coaching administration.</p>
   </section>
 }
