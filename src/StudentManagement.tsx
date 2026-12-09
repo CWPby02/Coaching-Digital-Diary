@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { loadLocalData, saveLocalData } from './lib/localStorage'
+import { loadClassPlans, type FeeType } from './lib/coachingConfig'
 import { ArrowLeft, ChevronRight, Plus, Search, UserRound, Users, X } from 'lucide-react'
 
-type FeeType = 'Monthly' | 'Yearly' | 'Course'
 type StudentStatus = 'Active' | 'Completed' | 'Left'
 type Student = {
   id: string; name: string; mobile: string; father: string; dob: string; className: string
@@ -28,6 +28,8 @@ export default function StudentManagement() {
   const [statusFilter, setStatusFilter] = useState('All')
   const [error, setError] = useState('')
   const [storageWarning, setStorageWarning] = useState('')
+  const classPlans = useMemo(() => loadClassPlans(), [])
+  const selectedClassPlan = classPlans.find(plan => plan.name === form.className)
 
   useEffect(() => {
     const result = saveLocalData(STUDENTS_STORAGE_KEY, students)
@@ -47,8 +49,8 @@ export default function StudentManagement() {
   function saveStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
-    if (!form.name.trim() || !/^\d{10}$/.test(form.mobile) || !form.father.trim() || !form.className.trim() || !form.aadhaar.trim()) {
-      setError('Name, valid 10-digit mobile, father name, class and Aadhaar are required.')
+    if (!form.name.trim() || !/^\d{10}$/.test(form.mobile) || !form.father.trim() || !form.className.trim() || !form.batch.trim() || !form.aadhaar.trim()) {
+      setError('Name, valid 10-digit mobile, father name, class, batch and Aadhaar are required.')
       return
     }
     if (!/^\d{12}$/.test(form.aadhaar.replace(/\s/g, ''))) {
@@ -102,14 +104,16 @@ export default function StudentManagement() {
         {field('Mobile number', 'mobile', 'tel', true, '10-digit number')}
         {field("Father's name", 'father', 'text', true, 'Father / guardian name')}
         {field('Date of birth', 'dob', 'date')}
-        {field('Class', 'className', 'text', true, 'e.g. Class 10')}
-        {field('Batch time', 'batch', 'text', false, 'e.g. 7:00 AM')}
+        <label className="student-field">Class<i>*</i><select value={form.className} required onChange={e => {
+          const plan = classPlans.find(item => item.name === e.target.value)
+          setForm(prev => ({ ...prev, className: e.target.value, batch: '', feeType: plan?.feeType ?? prev.feeType, feeAmount: plan ? String(plan.feeAmount) : '' }))
+        }}><option value="">Select class</option>{classPlans.map(plan => <option key={plan.id} value={plan.name}>{plan.name}</option>)}</select>{!classPlans.length && <small>Add classes in Settings first.</small>}</label>
+        <label className="student-field">Batch time<i>*</i><select value={form.batch} required disabled={!selectedClassPlan} onChange={e => update('batch', e.target.value)}><option value="">Select batch</option>{selectedClassPlan?.batches.map(batch => <option key={batch}>{batch}</option>)}</select><small>Only timings for the selected class are shown.</small></label>
         <label className="student-field">Joining year<select value={form.joiningYear} onChange={e => update('joiningYear', e.target.value)}><option>2026-2027</option><option>2026-2028</option><option>2027-2028</option><option>2027-2029</option></select></label>
         <label className="student-field">Aadhaar number<i>*</i><input inputMode="numeric" maxLength={12} value={form.aadhaar} placeholder="12 digits" onChange={e => update('aadhaar', e.target.value.replace(/\D/g, '').slice(0, 12))}/><small>Only last four digits will be shown in the profile preview.</small></label>
       </div>
-      <div className="student-fee-section"><div><h3>Fee structure</h3><p>Select the fee plan applicable to this student.</p></div><label className="student-field fee-select">Fee type<select value={form.feeType} onChange={e => update('feeType', e.target.value as FeeType)}><option>Monthly</option><option>Yearly</option><option>Course</option></select></label></div>
-      {form.feeType !== 'Course' ? <div className="student-form-grid fee-fields">{field(form.feeType + ' fee (₹)', 'feeAmount', 'number', true, 'Amount')}</div> :
-        <div className="student-form-grid fee-fields">{field('Course duration', 'courseDuration', 'text', true, 'e.g. 6 months')}{field('Course start date', 'courseStart', 'date', true)}{field('Course end date', 'courseEnd', 'date', true)}{field('Admission fee (₹)', 'admissionFee', 'number')}{field('Total course fee (₹)', 'totalCourseFee', 'number', true)}{field('Paid amount (₹)', 'paidAmount', 'number')}</div>}
+      <div className="student-fee-section"><div><h3>Assigned fee</h3><p>Fee type and amount are filled from the selected class settings.</p></div><div className="assigned-fee"><strong>{form.feeType}</strong><b>{form.feeAmount ? money(Number(form.feeAmount)) : '—'}</b><small>{selectedClassPlan ? 'Auto-filled from ' + selectedClassPlan.name : 'Select a class to load its fee'}</small></div></div>
+      {form.feeType === 'Course' && <div className="student-form-grid fee-fields">{field('Course duration', 'courseDuration', 'text', true, 'e.g. 6 months')}{field('Course start date', 'courseStart', 'date', true)}{field('Course end date', 'courseEnd', 'date', true)}{field('Admission fee (₹)', 'admissionFee', 'number')}{field('Total course fee (₹)', 'totalCourseFee', 'number', true)}{field('Paid amount (₹)', 'paidAmount', 'number')}</div>}
       {error && <p className="student-form-error" role="alert">{error}</p>}
       <div className="student-form-actions"><span>Saved on this device only. Use test data until secure Firebase is ready.</span><button type="submit" className="student-add-button">Save preview record</button></div>
     </form>}
