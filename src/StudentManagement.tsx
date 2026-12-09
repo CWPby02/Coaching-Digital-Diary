@@ -8,7 +8,7 @@ type Student = {
   id: string; name: string; mobile: string; father: string; dob: string; className: string
   batch: string; joiningYear: string; aadhaarLast4: string; feeType: FeeType; feeAmount: number
   courseDuration: string; courseStart: string; courseEnd: string; admissionFee: number
-  totalCourseFee: number; paidAmount: number; status: StudentStatus; createdAt: string
+  totalCourseFee: number; paidAmount: number; paymentHistory?: { id: string; amount: number; date: string; mode: string }[]; status: StudentStatus; createdAt: string
 }
 const emptyForm = {
   name: '', mobile: '', father: '', dob: '', className: '', batch: '', joiningYear: '2026-2027',
