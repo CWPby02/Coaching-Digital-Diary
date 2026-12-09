@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import {
   Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ChevronRight,
   CircleAlert, Download, House, IndianRupee, Plus, Settings, ShieldCheck,
@@ -7,7 +7,7 @@ import {
 import StudentManagement from './StudentManagement'
 import FeesManagement from './FeesManagement'
 import SettingsManagement from './SettingsManagement'
-import { loadLocalData } from './lib/localStorage'
+import { useCloudCollection } from './lib/useCloudCollection'
 
 type Section = 'Home' | 'Students' | 'Fees' | 'Reminders' | 'Reports' | 'Settings'
 type Student = {
@@ -16,7 +16,6 @@ type Student = {
   paidAmount: number; status: 'Active' | 'Completed' | 'Left'
   courseEnd?: string; paymentHistory?: { id: string; amount: number; date: string; mode: string }[]
 }
-const KEY = 'cwp-coaching-diary:students:v1'
 const money = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0)
 const feeTotal = (s: Student) => s.feeType === 'Course' ? (s.totalCourseFee || 0) : (s.feeAmount || 0)
 const nav: { id: Section; label: string; icon: typeof House }[] = [
@@ -30,8 +29,7 @@ const nav: { id: Section; label: string; icon: typeof House }[] = [
 
 function App() {
   const [active, setActive] = useState<Section>('Home')
-  const [refreshKey, setRefreshKey] = useState(0)
-  const students = useMemo(() => loadLocalData<Student[]>(KEY, []), [refreshKey, active])
+  const { items: students, loading, error: cloudError } = useCloudCollection<Student>('students')
   const activeStudents = students.filter(s => s.status === 'Active')
   const totalDue = activeStudents.reduce((sum, s) => sum + feeTotal(s), 0)
   const totalPaid = activeStudents.reduce((sum, s) => sum + (s.paidAmount || 0), 0)
@@ -59,6 +57,8 @@ function App() {
         <button className="app-top-icon" aria-label="Open due reminders" onClick={() => setActive('Reminders')}><Bell size={20}/>{pending.length > 0 && <i/>}</button>
       </header>
       <main className="app-screen" key={active}>
+        {cloudError && <p className="student-form-error" role="alert">{cloudError}</p>}
+        {loading && <p className="student-local-note">Syncing your coaching records…</p>}
         {active === 'Home' && <section className="home-screen">
           <div className="home-greeting"><div><span className="app-eyebrow">COACHING OVERVIEW</span><h1>Your coaching,<br/><em>in control.</em></h1><p>Here is today's record summary.</p></div><div className="home-date"><CalendarDays size={17}/><span>{new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}</span></div></div>
           <div className="home-stats">
@@ -75,7 +75,7 @@ function App() {
           </div>
           <div className="app-section-heading recent-heading"><div><h2>Fee follow-up</h2><p>Students with an outstanding balance</p></div><button onClick={() => setActive('Fees')}>See all <ChevronRight size={15}/></button></div>
           <div className="home-due-list">{pending.slice(0,4).map(s => <div className="home-due-row" key={s.id}><span className="mini-avatar">{s.name.slice(0,1).toUpperCase()}</span><div><strong>{s.name}</strong><small>{s.className} · {s.batch}</small></div><b>{money(Math.max(0, feeTotal(s) - (s.paidAmount || 0)))}</b></div>)}{!pending.length && <div className="app-empty"><ShieldCheck size={25}/><strong>All clear</strong><span>No outstanding balances in active records.</span></div>}</div>
-          <div className="app-data-note"><ShieldCheck size={16}/><span>Device preview mode · Records are currently saved on this device.</span></div>
+          <div className="app-data-note"><ShieldCheck size={16}/><span>Connected to your signed-in Firebase cloud account.</span></div>
         </section>}
         {active === 'Students' && <StudentManagement/>}
         {active === 'Fees' && <FeesManagement/>}
@@ -94,7 +94,7 @@ function App() {
         </section>}
       </main>
       <nav className="bottom-navigation" aria-label="Main navigation">
-        {nav.map(({id,label,icon:Icon}) => <button key={id} className={active === id ? 'bottom-nav-item active' : 'bottom-nav-item'} onClick={() => { setActive(id); setRefreshKey(v => v + 1) }} aria-current={active === id ? 'page' : undefined}><span className="bottom-nav-icon"><Icon size={20} strokeWidth={active === id ? 2.4 : 1.9}/>{id === 'Reminders' && pending.length > 0 && <i/>}</span><small>{label}</small></button>)}
+        {nav.map(({id,label,icon:Icon}) => <button key={id} className={active === id ? 'bottom-nav-item active' : 'bottom-nav-item'} onClick={() => setActive(id)} aria-current={active === id ? 'page' : undefined}><span className="bottom-nav-icon"><Icon size={20} strokeWidth={active === id ? 2.4 : 1.9}/>{id === 'Reminders' && pending.length > 0 && <i/>}</span><small>{label}</small></button>)}
       </nav>
     </div>
   )
