@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
-  Activity, Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ChevronRight,
-  CircleAlert, Download, House, IndianRupee, Plus, Search, Settings, ShieldCheck,
+  Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ChevronRight,
+  CircleAlert, Download, House, IndianRupee, Plus, Settings, ShieldCheck,
   Users, WalletCards,
 } from 'lucide-react'
 import StudentManagement from './StudentManagement'
