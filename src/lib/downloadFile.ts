@@ -22,13 +22,13 @@ export async function downloadBlobFile(filename: string, blob: Blob) {
     const saved = await Filesystem.writeFile({
       path: filename,
       data: bytesToBase64(bytes),
-      directory: Directory.Cache,
+      directory: Directory.Documents,
       recursive: true,
     })
     await Share.share({
       title: filename,
       text: filename,
-      url: saved.uri,
+      files: [saved.uri],
       dialogTitle: 'Save or share your file',
     })
     return
