@@ -1,11 +1,11 @@
-import { FormEvent, ReactNode, useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
-  User,
+  type User,
 } from 'firebase/auth'
 import { auth } from './lib/firebase'
 
