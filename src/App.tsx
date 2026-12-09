@@ -8,6 +8,7 @@ import StudentManagement from './StudentManagement'
 import FeesManagement from './FeesManagement'
 import SettingsManagement from './SettingsManagement'
 import { useCloudCollection } from './lib/useCloudCollection'
+import { downloadTextFile } from './lib/downloadFile'
 
 type Section = 'Home' | 'Students' | 'Fees' | 'Reminders' | 'Reports' | 'Settings'
 type Student = {
@@ -36,18 +37,18 @@ function App() {
   const pending = activeStudents.filter(s => feeTotal(s) > (s.paidAmount || 0))
   const dueAmount = Math.max(0, totalDue - totalPaid)
 
-  function exportCsv() {
+  async function exportCsv() {
     const rows = [
       ['Student', 'Mobile', 'Class', 'Batch', 'Fee Type', 'Total Fee', 'Paid', 'Balance', 'Status'],
       ...students.map(s => [s.name, s.mobile, s.className, s.batch, s.feeType, feeTotal(s), s.paidAmount || 0, Math.max(0, feeTotal(s) - (s.paidAmount || 0)), s.status]),
     ]
     const csv = rows.map(row => row.map(value => '"' + String(value ?? '').replace(/"/g, '""') + '"').join(',')).join('\n')
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'coaching-diary-report.csv'
-    link.click()
-    URL.revokeObjectURL(url)
+    try {
+      await downloadTextFile('coaching-diary-report.csv', csv, 'text/csv;charset=utf-8;')
+    } catch (error) {
+      console.error('CSV export failed:', error)
+      window.alert('Report export nahi ho paya. Please try again.')
+    }
   }
 
   return (
