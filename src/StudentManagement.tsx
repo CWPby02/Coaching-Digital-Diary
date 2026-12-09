@@ -48,13 +48,13 @@ export default function StudentManagement() {
       setError('Name, valid 10-digit mobile, father name, class, batch and Aadhaar are required.')
       return
     }
-    if (!/^\d{12}$/.test(form.aadhaar.replace(/\s/g, ''))) {
+    if (form.aadhaar.trim() && !/^\d{12}$/.test(form.aadhaar.replace(/\s/g, ''))) {
       setError('Aadhaar number must contain 12 digits.')
       return
     }
     const { aadhaar, ...safeForm } = form
     const student: Student = {
-      ...safeForm, id: crypto.randomUUID(), aadhaarLast4: aadhaar.replace(/\s/g, '').slice(-4),
+      ...safeForm, id: editingStudent?.id ?? crypto.randomUUID(), aadhaarLast4: aadhaar.trim() ? aadhaar.replace(/\s/g, '').slice(-4) : (editingStudent?.aadhaarLast4 ?? ''),
       feeAmount: Number(form.feeAmount || 0), admissionFee: Number(form.admissionFee || 0),
       totalCourseFee: Number(form.totalCourseFee || 0), paidAmount: Number(form.paidAmount || 0),
       status: editingStudent?.status ?? 'Active', createdAt: editingStudent?.createdAt ?? new Date().toISOString(),
