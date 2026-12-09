@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
-import { Clock3, Pencil, Plus, Save, Settings2, Trash2, X } from 'lucide-react'
+import { useState, type FormEvent, useRef } from 'react'
+import { Clock3, Pencil, Plus, Save, Settings2, Trash2, X, Download, Upload, Database } from 'lucide-react'
 import { type ClassPlan, type FeeType } from './lib/coachingConfig'
 import { useCloudCollection } from './lib/useCloudCollection'
+import { downloadTextFile } from './lib/downloadFile'
 
 export default function SettingsManagement() {
   const { items: plans, save: savePlan, remove: removePlan, loading, error: cloudError } = useCloudCollection<ClassPlan>('classPlans')
@@ -11,6 +12,26 @@ export default function SettingsManagement() {
   const [batchText, setBatchText] = useState('')
   const [error, setError] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
+  const { items: students, save: saveStudent } = useCloudCollection<any>('students')
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [backupMessage, setBackupMessage] = useState('')
+  async function createBackup() {
+    const payload = { app: 'Coaching Digital Diary', version: 1, createdAt: new Date().toISOString(), classPlans: plans, students }
+    await downloadTextFile('coaching-diary-backup.json', JSON.stringify(payload, null, 2), 'application/json;charset=utf-8;')
+    setBackupMessage('Backup file generated. Keep it somewhere safe.')
+  }
+  async function restoreBackup(file?: File) {
+    if (!file) return
+    try {
+      const data = JSON.parse(await file.text())
+      if (data.app !== 'Coaching Digital Diary' || !Array.isArray(data.classPlans) || !Array.isArray(data.students)) throw new Error('Invalid backup')
+      if (!window.confirm('Restore will add or update records from this backup. Existing records not present in the file will remain. Continue?')) return
+      for (const plan of data.classPlans) await savePlan(plan)
+      for (const student of data.students) await saveStudent(student)
+      setBackupMessage('Restore complete. Backup records were merged into your account.')
+    } catch { setBackupMessage('Restore failed. Choose a valid Coaching Digital Diary backup JSON.') }
+    if (fileInput.current) fileInput.current.value = ''
+  }
 
   function startEdit(plan: ClassPlan) {
     setEditingId(plan.id)
@@ -69,6 +90,7 @@ export default function SettingsManagement() {
       <div className="student-list-heading"><div><h2>Configured classes</h2><p>{plans.length} class plan{plans.length === 1 ? '' : 's'} available</p></div><span><Clock3 size={15}/> Batch timings</span></div>
       {plans.length ? <div className="class-plan-grid">{plans.map(plan => <article className="class-plan-card" key={plan.id}><div className="class-plan-top"><div><strong>{plan.name}</strong><span>{plan.feeType} fee · ₹{plan.feeAmount.toLocaleString('en-IN')}</span></div><div className="class-plan-controls"><button type="button" aria-label={'Edit ' + plan.name} title="Edit class" onClick={() => startEdit(plan)}><Pencil size={15}/></button><button type="button" aria-label={'Delete ' + plan.name} title="Delete class" onClick={async () => { try { await removePlan(plan.id); if (editingId === plan.id) cancelEdit() } catch { setError('Could not delete this class from cloud.') } }}><Trash2 size={16}/></button></div></div><div className="class-batch-list">{plan.batches.map(batch => <span key={batch}><Clock3 size={13}/>{batch}</span>)}</div></article>)}</div> : <div className="student-empty"><div><Settings2 size={23}/></div><strong>No class setup yet</strong><span>Add a class, fee and its batch timings above.</span></div>}
     </div>
+    <div className="student-list-card" style={{marginTop:16,padding:16}}><div className="student-list-heading"><div><h2><Database size={16}/> Data backup &amp; restore</h2><p>Download a copy of your classes and student/payment records.</p></div></div><div className="student-form-actions"><button type="button" className="secondary-button" onClick={createBackup}><Download size={15}/> Download backup</button><button type="button" className="student-add-button" onClick={() => fileInput.current?.click()}><Upload size={15}/> Restore backup</button><input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={e => restoreBackup(e.target.files?.[0])}/></div>{backupMessage &amp;&amp; <p className="student-local-note" role="status">{backupMessage}</p>}<p className="student-local-note">Restore merges matching IDs and adds missing records; it does not delete existing records. Backup files contain student and payment details, so store them securely.</p></div>
     <p className="student-local-note">Class plans are stored in Firebase. Editing a class plan does not automatically rewrite existing student fee snapshots.</p>
   </section>
 }
