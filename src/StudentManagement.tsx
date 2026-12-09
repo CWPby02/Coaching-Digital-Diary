@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { type FeeType, type ClassPlan } from './lib/coachingConfig'
 import { useCloudCollection } from './lib/useCloudCollection'
-import { ArrowLeft, ChevronRight, Plus, Search, UserRound, Users, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Plus, Search, UserRound, Users, X, Pencil, Trash2 } from 'lucide-react'
 
 type StudentStatus = 'Active' | 'Completed' | 'Left'
 type Student = {
@@ -22,6 +22,8 @@ export default function StudentManagement() {
   const { items: classPlans } = useCloudCollection<ClassPlan>('classPlans')
   const [form, setForm] = useState(emptyForm)
   const [showForm, setShowForm] = useState(false)
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null)
+  const { remove: removeStudentCloud } = useCloudCollection<Student>('students')
   const [selected, setSelected] = useState<Student | null>(null)
   const [query, setQuery] = useState('')
   const [classFilter, setClassFilter] = useState('All')
@@ -42,7 +44,7 @@ export default function StudentManagement() {
   async function saveStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
-    if (!form.name.trim() || !/^\d{10}$/.test(form.mobile) || !form.father.trim() || !form.className.trim() || !form.batch.trim() || !form.aadhaar.trim()) {
+    if (!form.name.trim() || !/^\d{10}$/.test(form.mobile) || !form.father.trim() || !form.className.trim() || !form.batch.trim() || (!editingStudent && !form.aadhaar.trim())) {
       setError('Name, valid 10-digit mobile, father name, class, batch and Aadhaar are required.')
       return
     }
@@ -55,15 +57,26 @@ export default function StudentManagement() {
       ...safeForm, id: crypto.randomUUID(), aadhaarLast4: aadhaar.replace(/\s/g, '').slice(-4),
       feeAmount: Number(form.feeAmount || 0), admissionFee: Number(form.admissionFee || 0),
       totalCourseFee: Number(form.totalCourseFee || 0), paidAmount: Number(form.paidAmount || 0),
-      status: 'Active', createdAt: new Date().toISOString(),
+      status: editingStudent?.status ?? 'Active', createdAt: editingStudent?.createdAt ?? new Date().toISOString(),
     }
     try {
       await saveStudentCloud(student)
       setForm(emptyForm)
+      setEditingStudent(null)
       setShowForm(false)
     } catch {
       setError('Could not save to cloud. Check your internet connection and Firestore Rules.')
     }
+  }
+  function startEditStudent(student: Student) {
+    setEditingStudent(student); setSelected(null)
+    setForm({ name: student.name, mobile: student.mobile, father: student.father, dob: student.dob, className: student.className, batch: student.batch, joiningYear: student.joiningYear, aadhaar: '', feeType: student.feeType, feeAmount: String(student.feeAmount || ''), courseDuration: student.courseDuration || '', courseStart: student.courseStart || '', courseEnd: student.courseEnd || '', admissionFee: String(student.admissionFee || ''), totalCourseFee: String(student.totalCourseFee || ''), paidAmount: String(student.paidAmount || '') })
+    setShowForm(true); setError('')
+  }
+  async function deleteStudent(student: Student) {
+    if (!window.confirm('Delete ' + student.name + '? Their payment history will also be deleted. This cannot be undone.')) return
+    try { await removeStudentCloud(student.id); if (selected?.id === student.id) setSelected(null) }
+    catch { setError('Could not delete student. Check your connection and try again.') }
   }
   const field = (label: string, key: keyof typeof emptyForm, type = 'text', required = false, placeholder = '') => (
     <label className="student-field">{label}{required && <i>*</i>}
@@ -75,7 +88,7 @@ export default function StudentManagement() {
   if (selected) {
     const balance = selected.feeType === 'Course' ? Math.max(0, selected.totalCourseFee - selected.paidAmount) : selected.feeAmount
     return <section className="student-workspace">
-      <button className="student-back" onClick={() => setSelected(null)}><ArrowLeft size={16}/> Back to directory</button>
+      <button className="student-back" onClick={() => setSelected(null)}><ArrowLeft size={16}/> Back to directory</button><div className="student-form-actions"><button className="secondary-button" onClick={() => startEditStudent(selected)}><Pencil size={15}/> Edit student</button><button className="secondary-button" onClick={() => deleteStudent(selected)}><Trash2 size={15}/> Delete student</button></div>
       <div className="student-profile-head"><div className="student-avatar"><UserRound size={25}/></div><div><span className="student-kicker">STUDENT PROFILE</span><h1>{selected.name}</h1><p>{selected.className} · {selected.batch || 'Batch not set'} · {selected.status}</p></div></div>
       <div className="student-profile-grid">
         <article className="student-card"><h3>Personal information</h3><dl>
@@ -95,7 +108,7 @@ export default function StudentManagement() {
   return <section className="student-workspace">
     <div className="student-page-heading"><div><span className="student-kicker">RECORD MANAGEMENT</span><h1>Students</h1><p>Register learners and keep their coaching details organized.</p></div><button className="student-add-button" onClick={() => { setShowForm(v => !v); setError('') }}><Plus size={17}/>{showForm ? 'Close form' : 'Add student'}</button></div>
     {showForm && <form className="student-form-card" onSubmit={saveStudent}>
-      <div className="student-form-title"><div><h2>New student record</h2><p>Fields marked * are required.</p></div><button type="button" className="student-close" onClick={() => setShowForm(false)} aria-label="Close"><X size={18}/></button></div>
+      <div className="student-form-title"><div><h2>{editingStudent ? 'Edit student record' : 'New student record'}</h2><p>{editingStudent ? 'Leave Aadhaar blank to keep the saved last four digits.' : 'Fields marked * are required.'}</p></div><button type="button" className="student-close" onClick={() => { setShowForm(false); setEditingStudent(null); setForm(emptyForm) }} aria-label="Close"><X size={18}/></button></div>
       <div className="student-form-grid">
         {field('Student name', 'name', 'text', true, 'Full name')}
         {field('Mobile number', 'mobile', 'tel', true, '10-digit number')}
@@ -112,7 +125,7 @@ export default function StudentManagement() {
       <div className="student-fee-section"><div><h3>Assigned fee</h3><p>Fee type and amount are filled from the selected class settings.</p></div><div className="assigned-fee"><strong>{form.feeType}</strong><b>{form.feeAmount ? money(Number(form.feeAmount)) : '—'}</b><small>{selectedClassPlan ? 'Auto-filled from ' + selectedClassPlan.name : 'Select a class to load its fee'}</small></div></div>
       {form.feeType === 'Course' && <div className="student-form-grid fee-fields">{field('Course duration', 'courseDuration', 'text', true, 'e.g. 6 months')}{field('Course start date', 'courseStart', 'date', true)}{field('Course end date', 'courseEnd', 'date', true)}{field('Admission fee (₹)', 'admissionFee', 'number')}{field('Total course fee (₹)', 'totalCourseFee', 'number', true)}{field('Paid amount (₹)', 'paidAmount', 'number')}</div>}
       {error && <p className="student-form-error" role="alert">{error}</p>}
-      <div className="student-form-actions"><span>Saved to your signed-in Firebase account.</span><button type="submit" className="student-add-button">Save student</button></div>
+      <div className="student-form-actions"><span>Saved to your signed-in Firebase account.</span><button type="submit" className="student-add-button">{editingStudent ? 'Update student' : 'Save student'}</button></div>
     </form>}
     {cloudError && <p className="student-form-error" role="alert">{cloudError}</p>}
     {studentsLoading && <p className="student-local-note">Loading student records from secure cloud…</p>}
@@ -121,7 +134,7 @@ export default function StudentManagement() {
       <select aria-label="Filter by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option>All</option><option>Active</option><option>Completed</option><option>Left</option></select>
     </div>
     <div className="student-list-card"><div className="student-list-heading"><div><h2>Student directory</h2><p>{students.length} cloud record{students.length === 1 ? '' : 's'}</p></div><span><Users size={15}/> {filtered.length} shown</span></div>
-      {filtered.length ? <div className="student-table-wrap"><table className="student-table"><thead><tr><th>Student</th><th>Class / Batch</th><th>Fee plan</th><th>Status</th><th></th></tr></thead><tbody>{filtered.map(s => <tr key={s.id}><td><strong>{s.name}</strong><small>{s.mobile}</small></td><td>{s.className}<small>{s.batch || 'Batch not set'}</small></td><td>{s.feeType}<small>{s.feeType === 'Course' ? money(s.totalCourseFee) : money(s.feeAmount)}</small></td><td><span className="student-status">{s.status}</span></td><td><button className="student-view" onClick={() => setSelected(s)}>View <ChevronRight size={14}/></button></td></tr>)}</tbody></table></div> :
+      {filtered.length ? <div className="student-table-wrap"><table className="student-table"><thead><tr><th>Student</th><th>Class / Batch</th><th>Fee plan</th><th>Status</th><th></th></tr></thead><tbody>{filtered.map(s => <tr key={s.id}><td><strong>{s.name}</strong><small>{s.mobile}</small></td><td>{s.className}<small>{s.batch || 'Batch not set'}</small></td><td>{s.feeType}<small>{s.feeType === 'Course' ? money(s.totalCourseFee) : money(s.feeAmount)}</small></td><td><span className="student-status">{s.status}</span></td><td><div className="student-row-actions"><button className="student-view" onClick={() => setSelected(s)}>View <ChevronRight size={14}/></button><button className="student-view" onClick={() => startEditStudent(s)} aria-label={'Edit '+s.name}><Pencil size={14}/></button><button className="student-view" onClick={() => deleteStudent(s)} aria-label={'Delete '+s.name}><Trash2 size={14}/></button></div></td></tr>)}</tbody></table></div> :
         <div className="student-empty"><div><Users size={23}/></div><strong>{students.length ? 'No matching students' : 'No student records yet'}</strong><span>{students.length ? 'Try changing the search or filters.' : 'Add a student to preview the directory and profile.'}</span>{!students.length && <button onClick={() => setShowForm(true)} className="student-add-button"><Plus size={16}/> Add first student</button>}</div>}
     </div>
     <p className="student-local-note">Privacy note: Only the last four Aadhaar digits are stored. Do not enter sensitive information that is not necessary for coaching administration.</p>
