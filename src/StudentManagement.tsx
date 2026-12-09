@@ -1,11 +1,12 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { loadLocalData, saveLocalData } from './lib/localStorage'
 import { ArrowLeft, ChevronRight, Plus, Search, UserRound, Users, X } from 'lucide-react'
 
 type FeeType = 'Monthly' | 'Yearly' | 'Course'
 type StudentStatus = 'Active' | 'Completed' | 'Left'
 type Student = {
   id: string; name: string; mobile: string; father: string; dob: string; className: string
-  batch: string; joiningYear: string; aadhaar: string; feeType: FeeType; feeAmount: number
+  batch: string; joiningYear: string; aadhaarLast4: string; feeType: FeeType; feeAmount: number
   courseDuration: string; courseStart: string; courseEnd: string; admissionFee: number
   totalCourseFee: number; paidAmount: number; status: StudentStatus; createdAt: string
 }
@@ -14,10 +15,11 @@ const emptyForm = {
   aadhaar: '', feeType: 'Monthly' as FeeType, feeAmount: '', courseDuration: '',
   courseStart: '', courseEnd: '', admissionFee: '', totalCourseFee: '', paidAmount: '',
 }
+const STUDENTS_STORAGE_KEY = 'cwp-coaching-diary:students:v1'
 const money = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0)
 
 export default function StudentManagement() {
-  const [students, setStudents] = useState<Student[]>([])
+  const [students, setStudents] = useState<Student[]>(() => loadLocalData<Student[]>(STUDENTS_STORAGE_KEY, []))
   const [form, setForm] = useState(emptyForm)
   const [showForm, setShowForm] = useState(false)
   const [selected, setSelected] = useState<Student | null>(null)
@@ -25,6 +27,12 @@ export default function StudentManagement() {
   const [classFilter, setClassFilter] = useState('All')
   const [statusFilter, setStatusFilter] = useState('All')
   const [error, setError] = useState('')
+  const [storageWarning, setStorageWarning] = useState('')
+
+  useEffect(() => {
+    const result = saveLocalData(STUDENTS_STORAGE_KEY, students)
+    setStorageWarning(result ? '' : 'Could not save on this device. Check browser storage space or settings.')
+  }, [students])
 
   const classes = useMemo(() => Array.from(new Set(students.map(s => s.className).filter(Boolean))), [students])
   const filtered = students.filter(s => {
@@ -73,14 +81,14 @@ export default function StudentManagement() {
         <article className="student-card"><h3>Personal information</h3><dl>
           <dt>Mobile number</dt><dd>{selected.mobile}</dd><dt>Father's name</dt><dd>{selected.father}</dd>
           <dt>Date of birth</dt><dd>{selected.dob || '—'}</dd><dt>Joining year</dt><dd>{selected.joiningYear}</dd>
-          <dt>Aadhaar number</dt><dd>•••• •••• {selected.aadhaar.slice(-4)}</dd>
+          <dt>Aadhaar number</dt><dd>•••• •••• {selected.aadhaarLast4}</dd>
         </dl></article>
         <article className="student-card"><h3>Fee plan</h3><dl>
           <dt>Fee type</dt><dd>{selected.feeType}</dd>
           {selected.feeType === 'Course' ? <><dt>Course duration</dt><dd>{selected.courseDuration || '—'}</dd><dt>Course dates</dt><dd>{selected.courseStart || '—'} to {selected.courseEnd || '—'}</dd><dt>Total course fee</dt><dd>{money(selected.totalCourseFee)}</dd><dt>Admission fee</dt><dd>{money(selected.admissionFee)}</dd><dt>Paid amount</dt><dd>{money(selected.paidAmount)}</dd><dt>Remaining</dt><dd className="student-balance">{money(balance)}</dd></> : <><dt>{selected.feeType} fee</dt><dd>{money(selected.feeAmount)}</dd></>}
         </dl></article>
       </div>
-      <p className="student-local-note">This preview is held only in this open session. Secure cloud saving and payment history will be connected after Firebase security setup.</p>
+      <p className="student-local-note">Preview records are saved on this device. Only the last four Aadhaar digits are saved; full Aadhaar is not stored.</p>
     </section>
   }
 
@@ -102,8 +110,9 @@ export default function StudentManagement() {
       {form.feeType !== 'Course' ? <div className="student-form-grid fee-fields">{field(form.feeType + ' fee (₹)', 'feeAmount', 'number', true, 'Amount')}</div> :
         <div className="student-form-grid fee-fields">{field('Course duration', 'courseDuration', 'text', true, 'e.g. 6 months')}{field('Course start date', 'courseStart', 'date', true)}{field('Course end date', 'courseEnd', 'date', true)}{field('Admission fee (₹)', 'admissionFee', 'number')}{field('Total course fee (₹)', 'totalCourseFee', 'number', true)}{field('Paid amount (₹)', 'paidAmount', 'number')}</div>}
       {error && <p className="student-form-error" role="alert">{error}</p>}
-      <div className="student-form-actions"><span>Data is not uploaded or saved to a server in this phase.</span><button type="submit" className="student-add-button">Save preview record</button></div>
+      <div className="student-form-actions"><span>Saved on this device only. Use test data until secure Firebase is ready.</span><button type="submit" className="student-add-button">Save preview record</button></div>
     </form>}
+    {storageWarning && <p className="student-form-error" role="alert">{storageWarning}</p>}
     <div className="student-toolbar"><div className="student-search"><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name, mobile or father name"/></div>
       <select aria-label="Filter by class" value={classFilter} onChange={e => setClassFilter(e.target.value)}><option>All</option>{classes.map(c => <option key={c}>{c}</option>)}</select>
       <select aria-label="Filter by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option>All</option><option>Active</option><option>Completed</option><option>Left</option></select>
@@ -112,6 +121,6 @@ export default function StudentManagement() {
       {filtered.length ? <div className="student-table-wrap"><table className="student-table"><thead><tr><th>Student</th><th>Class / Batch</th><th>Fee plan</th><th>Status</th><th></th></tr></thead><tbody>{filtered.map(s => <tr key={s.id}><td><strong>{s.name}</strong><small>{s.mobile}</small></td><td>{s.className}<small>{s.batch || 'Batch not set'}</small></td><td>{s.feeType}<small>{s.feeType === 'Course' ? money(s.totalCourseFee) : money(s.feeAmount)}</small></td><td><span className="student-status">{s.status}</span></td><td><button className="student-view" onClick={() => setSelected(s)}>View <ChevronRight size={14}/></button></td></tr>)}</tbody></table></div> :
         <div className="student-empty"><div><Users size={23}/></div><strong>{students.length ? 'No matching students' : 'No student records yet'}</strong><span>{students.length ? 'Try changing the search or filters.' : 'Add a student to preview the directory and profile.'}</span>{!students.length && <button onClick={() => setShowForm(true)} className="student-add-button"><Plus size={16}/> Add first student</button>}</div>}
     </div>
-    <p className="student-local-note">Privacy note: Aadhaar is sensitive personal information. Collect it only if the coaching centre has a lawful need and appropriate safeguards. This preview is temporary and is not a secure student database.</p>
+    <p className="student-local-note">Privacy note: Full Aadhaar is used only while this form is open and is not saved. Only its last four digits are stored locally. Use dummy data until Firebase security is configured.</p>
   </section>
 }
