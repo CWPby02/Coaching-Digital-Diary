@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { jsPDF } from 'jspdf'
 import {
   Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ChevronRight,
   CircleAlert, Download, House, IndianRupee, Plus, Settings, ShieldCheck,
@@ -8,7 +9,7 @@ import StudentManagement from './StudentManagement'
 import FeesManagement from './FeesManagement'
 import SettingsManagement from './SettingsManagement'
 import { useCloudCollection } from './lib/useCloudCollection'
-import { downloadTextFile } from './lib/downloadFile'
+import { downloadTextFile, downloadBlobFile } from './lib/downloadFile'
 
 type Section = 'Home' | 'Students' | 'Fees' | 'Reminders' | 'Reports' | 'Settings'
 type Student = {
@@ -51,6 +52,62 @@ function App() {
     }
   }
 
+  async function exportPdf() {
+    try {
+      const doc = new jsPDF({ orientation: 'landscape' })
+      doc.setFontSize(18)
+      doc.text('Coaching Student Fee Register', 14, 18)
+      doc.setFontSize(9)
+      doc.text('Generated: ' + new Date().toLocaleString('en-IN'), 14, 26)
+      const headers = ['Student', 'Mobile', 'Class', 'Batch', 'Fee Type', 'Total', 'Paid', 'Balance', 'Status']
+      const widths = [42, 25, 24, 25, 22, 24, 24, 24, 22]
+      let y = 38
+      const drawRow = (values: string[], header = false) => {
+        let x = 14
+        doc.setFont(header ? 'helvetica' : 'helvetica', header ? 'bold' : 'normal')
+        doc.setFontSize(8)
+        values.forEach((value, i) => {
+          doc.text(String(value).slice(0, 24), x + 1, y)
+          x += widths[i]
+        })
+        y += 8
+        if (header) doc.setDrawColor(180, 190, 205)
+        doc.line(14, y - 4, 221, y - 4)
+      }
+      drawRow(headers, true)
+      students.forEach(s => {
+        if (y > 190) { doc.addPage(); y = 18 }
+        drawRow([s.name, s.mobile, s.className, s.batch, s.feeType, String(feeTotal(s)), String(s.paidAmount || 0), String(Math.max(0, feeTotal(s) - (s.paidAmount || 0))), s.status])
+      })
+      await downloadBlobFile('coaching-diary-report.pdf', doc.output('blob'))
+    } catch (error) {
+      console.error('PDF export failed:', error)
+      window.alert('PDF report export nahi ho paya. Please try again.')
+    }
+  }
+
+  async function exportSvg() {
+    const escapeXml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[ch] || ch))
+    const rowHeight = 34
+    const height = 150 + Math.max(1, students.length) * rowHeight
+    const rows = students.map((s, i) => {
+      const y = 146 + i * rowHeight
+      const values = [s.name, s.mobile, s.className, s.batch, s.feeType, money(feeTotal(s)), money(s.paidAmount || 0), money(Math.max(0, feeTotal(s) - (s.paidAmount || 0))), s.status]
+      const x = [28, 245, 365, 475, 590, 690, 805, 920, 1050]
+      return values.map((v, j) => `<text x="${x[j]}" y="${y}" font-size="13" fill="#17243a">${escapeXml(v)}</text>`).join('') + `<line x1="24" y1="${y + 10}" x2="1170" y2="${y + 10}" stroke="#e5e9ef"/>`
+    }).join('')
+    const labels = ['Student', 'Mobile', 'Class', 'Batch', 'Type', 'Total Fee', 'Paid', 'Balance', 'Status']
+    const lx = [28, 245, 365, 475, 590, 690, 805, 920, 1050]
+    const header = labels.map((v, i) => `<text x="${lx[i]}" y="122" font-size="13" font-weight="700" fill="#ffffff">${v}</text>`).join('')
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${height}" viewBox="0 0 1200 ${height}"><rect width="1200" height="${height}" fill="#f7f8fa"/><rect width="1200" height="76" fill="#17243a"/><text x="28" y="34" font-size="23" font-weight="700" fill="#ffffff">Coaching Student Fee Register</text><text x="28" y="58" font-size="12" fill="#d7dfeb">Generated ${escapeXml(new Date().toLocaleString('en-IN'))} · ${students.length} records</text><rect x="16" y="96" width="1168" height="38" rx="5" fill="#263b5b"/>${header}${rows || '<text x="28" y="165" font-size="14" fill="#17243a">No student records</text>'}</svg>`
+    try {
+      await downloadTextFile('coaching-diary-report.svg', svg, 'image/svg+xml;charset=utf-8;')
+    } catch (error) {
+      console.error('SVG export failed:', error)
+      window.alert('SVG report export nahi ho paya. Please try again.')
+    }
+  }
+
   return (
     <div className="mobile-app-shell">
       <header className="app-topbar">
@@ -90,8 +147,8 @@ function App() {
         {active === 'Reports' && <section className="utility-screen">
           <div className="utility-heading"><span className="app-eyebrow">COACHING INSIGHTS</span><h1>Reports</h1><p>Review totals and export a student fee register.</p></div>
           <div className="report-summary"><article><Users size={19}/><small>Total records</small><strong>{students.length}</strong></article><article><IndianRupee size={19}/><small>Total collected</small><strong>{money(totalPaid)}</strong></article><article><WalletCards size={19}/><small>Outstanding</small><strong>{money(dueAmount)}</strong></article></div>
-          <div className="report-export-card"><div className="export-icon"><Download size={22}/></div><div><strong>Student fee register</strong><p>CSV spreadsheet with student, class, fee, paid and balance columns. Aadhaar is excluded.</p></div><button onClick={exportCsv}><Download size={16}/> Export CSV</button></div>
-          <div className="report-note"><ShieldCheck size={17}/><span>Exports do not include Aadhaar details. PDF/Excel and date-range reports are not yet implemented.</span></div>
+          <div className="report-export-card"><div className="export-icon"><Download size={22}/></div><div><strong>Student fee register</strong><p>Export student, class, fee, paid and balance details. Aadhaar is excluded.</p><div className="report-export-actions"><button onClick={exportCsv}><Download size={15}/> CSV</button><button onClick={exportPdf}><Download size={15}/> PDF</button><button onClick={exportSvg}><Download size={15}/> SVG</button></div></div></div>
+          <div className="report-note"><ShieldCheck size={17}/><span>Reports exclude Aadhaar details. On Android, choose a save destination from the share sheet.</span></div>
         </section>}
       </main>
       <nav className="bottom-navigation" aria-label="Main navigation">
