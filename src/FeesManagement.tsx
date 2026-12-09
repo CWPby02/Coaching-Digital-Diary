@@ -81,6 +81,14 @@ export default function FeesManagement() {
     }
   }
 
+  async function deletePayment(student: FeeStudent, payment: Payment) {
+    if (!window.confirm('Delete this payment record? The paid total and balance will be recalculated.')) return
+    const history = (student.paymentHistory || []).filter(item => item.id !== payment.id)
+    const paidAmount = Math.max(0, (student.paidAmount || 0) - payment.amount)
+    try { await saveStudentCloud({ ...student, paidAmount, paymentHistory: history }) }
+    catch { setError('Could not delete payment. Please try again.') }
+  }
+
   async function recordPayment(student: FeeStudent) {
     const value = Number(amount)
     const balance = Math.max(0, dueTotal(student) - (student.paidAmount || 0))
@@ -112,7 +120,7 @@ export default function FeesManagement() {
         const paid = student.paidAmount || 0
         const balance = Math.max(0, total - paid)
         return <article className="fee-record" key={student.id}><div className="fee-record-main"><div className="fee-student-avatar"><IndianRupee size={18}/></div><div><strong>{student.name}</strong><span>{student.className} · {student.batch} · {student.mobile}</span></div></div><div className="fee-record-numbers"><div><small>Total fee</small><strong>{money(total)}</strong></div><div><small>Paid</small><strong>{money(paid)}</strong></div><div><small>Balance</small><strong className={balance ? 'fee-balance' : 'fee-cleared'}>{money(balance)}</strong></div></div><div className="fee-record-actions"><span className={'fee-status ' + statusOf(student).toLowerCase().replace(' ', '-')}>{statusOf(student)}</span><button className="student-add-button" onClick={() => { setPaying(student.id); setAmount(''); setError('') }} disabled={!balance}>Add payment</button></div>
-          {!!student.paymentHistory?.length && <div className="fee-payment-history"><strong><ReceiptText size={15}/> Payment receipts</strong>{[...student.paymentHistory].reverse().map(payment => <div className="fee-history-row" key={payment.id}><span>{new Date(payment.date).toLocaleDateString('en-IN')} · {payment.mode} · {money(payment.amount)}</span><button className="secondary-button" onClick={() => downloadReceipt(student, payment)}><Download size={14}/> Receipt PDF</button></div>)}</div>}
+          {!!student.paymentHistory?.length && <div className="fee-payment-history"><strong><ReceiptText size={15}/> Payment receipts</strong>{[...student.paymentHistory].reverse().map(payment => <div className="fee-history-row" key={payment.id}><span>{new Date(payment.date).toLocaleDateString('en-IN')} · {payment.mode} · {money(payment.amount)}</span><div className="fee-history-actions"><button className="secondary-button" onClick={() => downloadReceipt(student, payment)}><Download size={14}/> Receipt PDF</button><button className="secondary-button" onClick={() => deletePayment(student, payment)}>Delete</button></div></div>)}</div>}
           {paying === student.id && <div className="fee-payment-form"><label className="student-field">Payment amount (₹)<input type="number" min="1" max={balance} value={amount} onChange={e => setAmount(e.target.value)} placeholder={'Up to ' + balance}/></label><label className="student-field">Payment mode<select value={mode} onChange={e => setMode(e.target.value)}><option>Cash</option><option>UPI</option><option>Bank transfer</option></select></label><button className="student-add-button" onClick={() => recordPayment(student)}>Save payment & get receipt</button><button className="secondary-button" onClick={() => setPaying(null)}>Cancel</button></div>}
         </article>
       })}</div> : <div className="student-empty"><div><Wallet size={23}/></div><strong>{students.length ? 'No matching fee records' : 'No students added yet'}</strong><span>Add students first; their class fee will appear here.</span></div>}
