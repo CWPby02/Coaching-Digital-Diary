@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { jsPDF } from 'jspdf'
 import {
-  Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ChevronRight,
+  Bell, CalendarDays, ChartNoAxesCombined, ChevronRight,
   CircleAlert, Download, House, IndianRupee, Plus, Settings, ShieldCheck,
   Users, WalletCards,
 } from 'lucide-react'
@@ -112,7 +112,7 @@ function App() {
   return (
     <div className="mobile-app-shell">
       <header className="app-topbar">
-        <div className="app-brand"><span className="app-brand-mark"><BookOpen size={20}/></span><div><strong>Digital Diary</strong><small>COACHING MANAGER</small></div></div>
+        <div className="app-brand"><img className="app-brand-logo" src="/cp-digital-diary-icon.svg" alt="CP Digital Diary logo"/><div><strong>CP Digital Diary</strong><small>COACHING MANAGER</small></div></div>
         <button className="app-top-icon" aria-label="Open due reminders" onClick={() => setActive('Reminders')}><Bell size={20}/>{pending.length > 0 && <i/>}</button>
       </header>
       <main className="app-screen" key={active}>
