@@ -1,0 +1,117 @@
+import { useMemo, useState } from 'react'
+import { ArrowLeft, CalendarDays, ChevronRight, Plus, Search, UserRound, Users, X } from 'lucide-react'
+
+type FeeType = 'Monthly' | 'Yearly' | 'Course'
+type StudentStatus = 'Active' | 'Completed' | 'Left'
+type Student = {
+  id: string; name: string; mobile: string; father: string; dob: string; className: string
+  batch: string; joiningYear: string; aadhaar: string; feeType: FeeType; feeAmount: number
+  courseDuration: string; courseStart: string; courseEnd: string; admissionFee: number
+  totalCourseFee: number; paidAmount: number; status: StudentStatus; createdAt: string
+}
+const emptyForm = {
+  name: '', mobile: '', father: '', dob: '', className: '', batch: '', joiningYear: '2026-2027',
+  aadhaar: '', feeType: 'Monthly' as FeeType, feeAmount: '', courseDuration: '',
+  courseStart: '', courseEnd: '', admissionFee: '', totalCourseFee: '', paidAmount: '',
+}
+const money = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0)
+
+export default function StudentManagement() {
+  const [students, setStudents] = useState<Student[]>([])
+  const [form, setForm] = useState(emptyForm)
+  const [showForm, setShowForm] = useState(false)
+  const [selected, setSelected] = useState<Student | null>(null)
+  const [query, setQuery] = useState('')
+  const [classFilter, setClassFilter] = useState('All')
+  const [statusFilter, setStatusFilter] = useState('All')
+  const [error, setError] = useState('')
+
+  const classes = useMemo(() => Array.from(new Set(students.map(s => s.className).filter(Boolean))), [students])
+  const filtered = students.filter(s => {
+    const q = query.trim().toLowerCase()
+    const matchesQuery = !q || s.name.toLowerCase().includes(q) || s.mobile.includes(q) || s.father.toLowerCase().includes(q)
+    return matchesQuery && (classFilter === 'All' || s.className === classFilter) && (statusFilter === 'All' || s.status === statusFilter)
+  })
+
+  function update<K extends keyof typeof emptyForm>(key: K, value: typeof emptyForm[K]) {
+    setForm(prev => ({ ...prev, [key]: value }))
+  }
+  function saveStudent(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    if (!form.name.trim() || !/^\d{10}$/.test(form.mobile) || !form.father.trim() || !form.className.trim() || !form.aadhaar.trim()) {
+      setError('Name, valid 10-digit mobile, father name, class and Aadhaar are required.')
+      return
+    }
+    if (!/^\d{12}$/.test(form.aadhaar.replace(/\s/g, ''))) {
+      setError('Aadhaar number must contain 12 digits.')
+      return
+    }
+    const student: Student = {
+      ...form, id: crypto.randomUUID(), aadhaar: form.aadhaar.replace(/\s/g, ''),
+      feeAmount: Number(form.feeAmount || 0), admissionFee: Number(form.admissionFee || 0),
+      totalCourseFee: Number(form.totalCourseFee || 0), paidAmount: Number(form.paidAmount || 0),
+      status: 'Active', createdAt: new Date().toISOString(),
+    }
+    setStudents(prev => [student, ...prev])
+    setForm(emptyForm)
+    setShowForm(false)
+  }
+  const field = (label: string, key: keyof typeof emptyForm, type = 'text', required = false, placeholder = '') => (
+    <label className="student-field">{label}{required && <i>*</i>}
+      <input type={type} value={String(form[key])} placeholder={placeholder} required={required}
+        onChange={e => update(key, e.target.value as never)} />
+    </label>
+  )
+
+  if (selected) {
+    const balance = selected.feeType === 'Course' ? Math.max(0, selected.totalCourseFee - selected.paidAmount) : selected.feeAmount
+    return <section className="student-workspace">
+      <button className="student-back" onClick={() => setSelected(null)}><ArrowLeft size={16}/> Back to directory</button>
+      <div className="student-profile-head"><div className="student-avatar"><UserRound size={25}/></div><div><span className="student-kicker">STUDENT PROFILE</span><h1>{selected.name}</h1><p>{selected.className} · {selected.batch || 'Batch not set'} · {selected.status}</p></div></div>
+      <div className="student-profile-grid">
+        <article className="student-card"><h3>Personal information</h3><dl>
+          <dt>Mobile number</dt><dd>{selected.mobile}</dd><dt>Father's name</dt><dd>{selected.father}</dd>
+          <dt>Date of birth</dt><dd>{selected.dob || '—'}</dd><dt>Joining year</dt><dd>{selected.joiningYear}</dd>
+          <dt>Aadhaar number</dt><dd>•••• •••• {selected.aadhaar.slice(-4)}</dd>
+        </dl></article>
+        <article className="student-card"><h3>Fee plan</h3><dl>
+          <dt>Fee type</dt><dd>{selected.feeType}</dd>
+          {selected.feeType === 'Course' ? <><dt>Course duration</dt><dd>{selected.courseDuration || '—'}</dd><dt>Course dates</dt><dd>{selected.courseStart || '—'} to {selected.courseEnd || '—'}</dd><dt>Total course fee</dt><dd>{money(selected.totalCourseFee)}</dd><dt>Admission fee</dt><dd>{money(selected.admissionFee)}</dd><dt>Paid amount</dt><dd>{money(selected.paidAmount)}</dd><dt>Remaining</dt><dd className="student-balance">{money(balance)}</dd></> : <><dt>{selected.feeType} fee</dt><dd>{money(selected.feeAmount)}</dd></>}
+        </dl></article>
+      </div>
+      <p className="student-local-note">This preview is held only in this open session. Secure cloud saving and payment history will be connected after Firebase security setup.</p>
+    </section>
+  }
+
+  return <section className="student-workspace">
+    <div className="student-page-heading"><div><span className="student-kicker">RECORD MANAGEMENT</span><h1>Students</h1><p>Register learners and keep their coaching details organized.</p></div><button className="student-add-button" onClick={() => { setShowForm(v => !v); setError('') }}><Plus size={17}/>{showForm ? 'Close form' : 'Add student'}</button></div>
+    {showForm && <form className="student-form-card" onSubmit={saveStudent}>
+      <div className="student-form-title"><div><h2>New student record</h2><p>Fields marked * are required.</p></div><button type="button" className="student-close" onClick={() => setShowForm(false)} aria-label="Close"><X size={18}/></button></div>
+      <div className="student-form-grid">
+        {field('Student name', 'name', 'text', true, 'Full name')}
+        {field('Mobile number', 'mobile', 'tel', true, '10-digit number')}
+        {field("Father's name", 'father', 'text', true, 'Father / guardian name')}
+        {field('Date of birth', 'dob', 'date')}
+        {field('Class', 'className', 'text', true, 'e.g. Class 10')}
+        {field('Batch time', 'batch', 'text', false, 'e.g. 7:00 AM')}
+        <label className="student-field">Joining year<select value={form.joiningYear} onChange={e => update('joiningYear', e.target.value)}><option>2026-2027</option><option>2026-2028</option><option>2027-2028</option><option>2027-2029</option></select></label>
+        <label className="student-field">Aadhaar number<i>*</i><input inputMode="numeric" maxLength={12} value={form.aadhaar} placeholder="12 digits" onChange={e => update('aadhaar', e.target.value.replace(/\D/g, '').slice(0, 12))}/><small>Only last four digits will be shown in the profile preview.</small></label>
+      </div>
+      <div className="student-fee-section"><div><h3>Fee structure</h3><p>Select the fee plan applicable to this student.</p></div><label className="student-field fee-select">Fee type<select value={form.feeType} onChange={e => update('feeType', e.target.value as FeeType)}><option>Monthly</option><option>Yearly</option><option>Course</option></select></label></div>
+      {form.feeType !== 'Course' ? <div className="student-form-grid fee-fields">{field(form.feeType + ' fee (₹)', 'feeAmount', 'number', true, 'Amount')}</div> :
+        <div className="student-form-grid fee-fields">{field('Course duration', 'courseDuration', 'text', true, 'e.g. 6 months')}{field('Course start date', 'courseStart', 'date', true)}{field('Course end date', 'courseEnd', 'date', true)}{field('Admission fee (₹)', 'admissionFee', 'number')}{field('Total course fee (₹)', 'totalCourseFee', 'number', true)}{field('Paid amount (₹)', 'paidAmount', 'number')}</div>}
+      {error && <p className="student-form-error" role="alert">{error}</p>}
+      <div className="student-form-actions"><span>Data is not uploaded or saved to a server in this phase.</span><button type="submit" className="student-add-button">Save preview record</button></div>
+    </form>}
+    <div className="student-toolbar"><div className="student-search"><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name, mobile or father name"/></div>
+      <select aria-label="Filter by class" value={classFilter} onChange={e => setClassFilter(e.target.value)}><option>All</option>{classes.map(c => <option key={c}>{c}</option>)}</select>
+      <select aria-label="Filter by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option>All</option><option>Active</option><option>Completed</option><option>Left</option></select>
+    </div>
+    <div className="student-list-card"><div className="student-list-heading"><div><h2>Student directory</h2><p>{students.length} preview record{students.length === 1 ? '' : 's'} in this session</p></div><span><Users size={15}/> {filtered.length} shown</span></div>
+      {filtered.length ? <div className="student-table-wrap"><table className="student-table"><thead><tr><th>Student</th><th>Class / Batch</th><th>Fee plan</th><th>Status</th><th></th></tr></thead><tbody>{filtered.map(s => <tr key={s.id}><td><strong>{s.name}</strong><small>{s.mobile}</small></td><td>{s.className}<small>{s.batch || 'Batch not set'}</small></td><td>{s.feeType}<small>{s.feeType === 'Course' ? money(s.totalCourseFee) : money(s.feeAmount)}</small></td><td><span className="student-status">{s.status}</span></td><td><button className="student-view" onClick={() => setSelected(s)}>View <ChevronRight size={14}/></button></td></tr>)}</tbody></table></div> :
+        <div className="student-empty"><div><Users size={23}/></div><strong>{students.length ? 'No matching students' : 'No student records yet'}</strong><span>{students.length ? 'Try changing the search or filters.' : 'Add a student to preview the directory and profile.'}</span>{!students.length && <button onClick={() => setShowForm(true)} className="student-add-button"><Plus size={16}/> Add first student</button>}</div>}
+    </div>
+    <p className="student-local-note">Privacy note: Aadhaar is sensitive personal information. Collect it only if the coaching centre has a lawful need and appropriate safeguards. This preview is temporary and is not a secure student database.</p>
+  </section>
+}
