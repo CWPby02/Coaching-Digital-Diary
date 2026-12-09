@@ -87,7 +87,8 @@ function App() {
   }
 
   async function exportSvg() {
-    const escapeXml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[ch] || ch))
+    const xmlEntities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }
+    const escapeXml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, ch => xmlEntities[ch] || ch)
     const rowHeight = 34
     const height = 150 + Math.max(1, students.length) * rowHeight
     const rows = students.map((s, i) => {
