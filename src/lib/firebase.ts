@@ -1,24 +1,19 @@
 import { initializeApp, getApps } from 'firebase/app'
+import { getAuth } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 
+// Firebase web configuration identifies this client app. It is not an Admin SDK key.
+// Protect the project with Authentication, Firestore Security Rules, and API restrictions.
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: 'AIzaSyApTfRLHWcuk3cgb6KoaippuqlLuNCDS_k',
+  authDomain: 'coaching-digital-diary.firebaseapp.com',
+  projectId: 'coaching-digital-diary',
+  storageBucket: 'coaching-digital-diary.firebasestorage.app',
+  messagingSenderId: '671533182034',
+  appId: '1:671533182034:web:f6ca90887618bf8a6e838b',
 }
 
-const hasFirebaseConfig = Boolean(
-  firebaseConfig.apiKey &&
-  firebaseConfig.projectId &&
-  firebaseConfig.appId,
-)
-
-export const firebaseApp = hasFirebaseConfig
-  ? (getApps()[0] ?? initializeApp(firebaseConfig))
-  : null
-
-export const db = firebaseApp ? getFirestore(firebaseApp) : null
-export const isFirebaseConfigured = Boolean(firebaseApp)
+export const firebaseApp = getApps()[0] ?? initializeApp(firebaseConfig)
+export const auth = getAuth(firebaseApp)
+export const db = getFirestore(firebaseApp)
+export const isFirebaseConfigured = true
