@@ -1,112 +1,103 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
-  Activity, Bell, BookOpen, CalendarDays, ChevronRight, CircleHelp,
-  ClipboardList, Download, IndianRupee, LayoutDashboard, Menu,
-  Settings, ShieldCheck, Users, Wallet, X,
+  Activity, Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ChevronRight,
+  CircleAlert, Download, House, IndianRupee, Plus, Search, Settings, ShieldCheck,
+  Users, WalletCards,
 } from 'lucide-react'
-import { isFirebaseConfigured } from './lib/firebase'
 import StudentManagement from './StudentManagement'
 import FeesManagement from './FeesManagement'
 import SettingsManagement from './SettingsManagement'
+import { loadLocalData } from './lib/localStorage'
 
-type Section = 'Overview' | 'Students' | 'Fees' | 'Reminders' | 'Reports' | 'Settings'
-
-const navigation: { label: Section; icon: typeof LayoutDashboard }[] = [
-  { label: 'Overview', icon: LayoutDashboard },
-  { label: 'Students', icon: Users },
-  { label: 'Fees', icon: Wallet },
-  { label: 'Reminders', icon: Bell },
-  { label: 'Reports', icon: ClipboardList },
-  { label: 'Settings', icon: Settings },
+type Section = 'Home' | 'Students' | 'Fees' | 'Reminders' | 'Reports' | 'Settings'
+type Student = {
+  id: string; name: string; mobile: string; className: string; batch: string
+  feeType: 'Monthly' | 'Yearly' | 'Course'; feeAmount: number; totalCourseFee: number
+  paidAmount: number; status: 'Active' | 'Completed' | 'Left'
+  courseEnd?: string; paymentHistory?: { id: string; amount: number; date: string; mode: string }[]
+}
+const KEY = 'cwp-coaching-diary:students:v1'
+const money = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0)
+const feeTotal = (s: Student) => s.feeType === 'Course' ? (s.totalCourseFee || 0) : (s.feeAmount || 0)
+const nav: { id: Section; label: string; icon: typeof House }[] = [
+  { id: 'Home', label: 'Home', icon: House },
+  { id: 'Students', label: 'Students', icon: Users },
+  { id: 'Fees', label: 'Fees', icon: WalletCards },
+  { id: 'Reminders', label: 'Due', icon: Bell },
+  { id: 'Reports', label: 'Reports', icon: ChartNoAxesCombined },
+  { id: 'Settings', label: 'Settings', icon: Settings },
 ]
 
 function App() {
-  const [active, setActive] = useState<Section>('Overview')
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [active, setActive] = useState<Section>('Home')
+  const [refreshKey, setRefreshKey] = useState(0)
+  const students = useMemo(() => loadLocalData<Student[]>(KEY, []), [refreshKey, active])
+  const activeStudents = students.filter(s => s.status === 'Active')
+  const totalDue = activeStudents.reduce((sum, s) => sum + feeTotal(s), 0)
+  const totalPaid = activeStudents.reduce((sum, s) => sum + (s.paidAmount || 0), 0)
+  const pending = activeStudents.filter(s => feeTotal(s) > (s.paidAmount || 0))
+  const dueAmount = Math.max(0, totalDue - totalPaid)
 
+  function exportCsv() {
+    const rows = [
+      ['Student', 'Mobile', 'Class', 'Batch', 'Fee Type', 'Total Fee', 'Paid', 'Balance', 'Status'],
+      ...students.map(s => [s.name, s.mobile, s.className, s.batch, s.feeType, feeTotal(s), s.paidAmount || 0, Math.max(0, feeTotal(s) - (s.paidAmount || 0)), s.status]),
+    ]
+    const csv = rows.map(row => row.map(value => '"' + String(value ?? '').replace(/"/g, '""') + '"').join(',')).join('\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'coaching-diary-report.csv'
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const pageTitle = active === 'Home' ? 'Overview' : active
   return (
-    <div className="app-shell">
-      {menuOpen && <button className="scrim" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
-      <aside className={`sidebar ${menuOpen ? 'sidebar-open' : ''}`}>
-        <div className="brand">
-          <div className="brand-mark"><BookOpen size={21} strokeWidth={2.2} /></div>
-          <div><strong>Digital Diary</strong><span>COACHING MANAGEMENT</span></div>
-          <button className="icon-button sidebar-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}><X size={19} /></button>
-        </div>
-        <div className="nav-caption">WORKSPACE</div>
-        <nav className="nav-list">
-          {navigation.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${active === label ? 'active' : ''}`} onClick={() => { setActive(label); setMenuOpen(false) }}>
-              <Icon size={18} /><span>{label}</span>{label === 'Reminders' && <i className="nav-dot" />}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="privacy-card"><ShieldCheck size={18} /><div><strong>Private workspace</strong><span>For coaching records</span></div></div>
-          <div className="version">COACHING DIGITAL DIARY <span>v0.1.0</span></div>
-        </div>
-      </aside>
-
-      <main className="main-area">
-        <header className="topbar">
-          <button className="icon-button menu-trigger" aria-label="Open navigation" onClick={() => setMenuOpen(true)}><Menu size={21} /></button>
-          <div className="breadcrumb">Workspace <ChevronRight size={14} /> <strong>{active}</strong></div>
-          <div className="topbar-actions">
-            <div className="status-pill"><span className={isFirebaseConfigured ? 'status-green' : 'status-muted'} />{isFirebaseConfigured ? 'Cloud configured' : 'Setup mode'}</div>
-            <button className="icon-button notification-button" aria-label="Reminders" onClick={() => setActive('Reminders')}><Bell size={19} /></button>
+    <div className="mobile-app-shell">
+      <header className="app-topbar">
+        <div className="app-brand"><span className="app-brand-mark"><BookOpen size={20}/></span><div><strong>Digital Diary</strong><small>COACHING MANAGER</small></div></div>
+        <button className="app-top-icon" aria-label="Open due reminders" onClick={() => setActive('Reminders')}><Bell size={20}/>{pending.length > 0 && <i/>}</button>
+      </header>
+      <main className="app-screen" key={active}>
+        {active === 'Home' && <section className="home-screen">
+          <div className="home-greeting"><div><span className="app-eyebrow">COACHING OVERVIEW</span><h1>Your coaching,<br/><em>in control.</em></h1><p>Here is today's record summary.</p></div><div className="home-date"><CalendarDays size={17}/><span>{new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short'})}</span></div></div>
+          <div className="home-stats">
+            <article className="home-stat"><span className="home-stat-icon blue"><Users size={18}/></span><small>Active students</small><strong>{activeStudents.length}</strong><span className="stat-hint">Registered learners</span></article>
+            <article className="home-stat"><span className="home-stat-icon green"><IndianRupee size={18}/></span><small>Collected</small><strong>{money(totalPaid)}</strong><span className="stat-hint">Recorded payments</span></article>
+            <article className="home-stat"><span className="home-stat-icon amber"><WalletCards size={18}/></span><small>Balance</small><strong>{money(dueAmount)}</strong><span className="stat-hint">Outstanding amount</span></article>
+            <article className="home-stat"><span className="home-stat-icon violet"><Bell size={18}/></span><small>Pending accounts</small><strong>{pending.length}</strong><span className="stat-hint">Need fee follow-up</span></article>
           </div>
-        </header>
-
-        <div className="page-content">
-          {active === 'Overview' ? (
-            <>
-              <section className="welcome-row">
-                <div><div className="eyebrow">COACHING OVERVIEW</div><h1>Your coaching, <em>in order.</em></h1><p>A clear view of student records and fee activity.</p></div>
-                <div className="date-chip"><CalendarDays size={16} /> Digital diary</div>
-              </section>
-
-              <section className="stats-grid" aria-label="Coaching summary">
-                <article className="stat-card"><div className="stat-top"><span>Total students</span><span className="stat-icon blue"><Users size={18} /></span></div><div className="stat-value">—</div><div className="stat-foot">Student records will appear here</div></article>
-                <article className="stat-card"><div className="stat-top"><span>Fees collected</span><span className="stat-icon green"><IndianRupee size={18} /></span></div><div className="stat-value">—</div><div className="stat-foot">Total recorded payments</div></article>
-                <article className="stat-card"><div className="stat-top"><span>Pending fees</span><span className="stat-icon amber"><Wallet size={18} /></span></div><div className="stat-value">—</div><div className="stat-foot">Outstanding student balances</div></article>
-                <article className="stat-card"><div className="stat-top"><span>Due reminders</span><span className="stat-icon violet"><Bell size={18} /></span></div><div className="stat-value">—</div><div className="stat-foot">Upcoming and overdue payments</div></article>
-              </section>
-
-              <section className="content-grid">
-                <article className="panel students-panel">
-                  <div className="panel-heading"><div><h2>Student directory</h2><p>Your student list will be available here.</p></div><button className="text-action" onClick={() => setActive('Students')}>View directory <ChevronRight size={15} /></button></div>
-                  <div className="empty-state"><div className="empty-icon"><Users size={23} /></div><strong>No student records yet</strong><span>Once student management is added, records will appear in this space.</span><button className="primary-button" onClick={() => setActive('Students')}>Explore student section</button></div>
-                </article>
-                <article className="panel reminders-panel">
-                  <div className="panel-heading"><div><h2>Fee reminders</h2><p>Monthly, yearly and course dues.</p></div><span className="soft-label">AUTOMATION</span></div>
-                  <div className="reminder-empty"><div className="calendar-art"><CalendarDays size={22} /></div><strong>Nothing due yet</strong><span>Due dates and pending balances will be summarized here.</span></div>
-                  <div className="reminder-note"><Activity size={16} /><span>Reminder scheduling will be configured in a later phase.</span></div>
-                </article>
-              </section>
-
-              <section className="setup-banner"><div className="setup-symbol"><ShieldCheck size={20} /></div><div><strong>Foundation is ready for the next phase</strong><span>Student data, fee plans and secure Firebase access will be connected step by step.</span></div><span className="setup-tag">PHASE 1</span></section>
-            </>
-          ) : active === 'Students' ? (
-            <StudentManagement />
-          ) : active === 'Fees' ? (
-            <FeesManagement />
-          ) : active === 'Settings' ? (
-            <SettingsManagement />
-          ) : (
-            <section className="section-placeholder">
-              <div className="placeholder-icon">{(() => { const Icon = navigation.find(item => item.label === active)?.icon ?? CircleHelp; return <Icon size={25} /> })()}</div>
-              <div className="eyebrow">COACHING DIGITAL DIARY</div>
-              <h1>{active}</h1>
-              <p>This section is planned and will be built in the next development phase.</p>
-              {active === 'Reports' && <div className="placeholder-detail"><Download size={18} /> PDF and spreadsheet exports will be added after fee records are ready.</div>}
-              <button className="secondary-button" onClick={() => setActive('Overview')}>Back to overview</button>
-            </section>
-          )}
-          <footer className="footer"><span>Coaching Digital Diary</span><span>Built for clear, careful record-keeping</span></footer>
-        </div>
+          <div className="app-section-heading"><div><h2>Quick actions</h2><p>Common coaching tasks</p></div></div>
+          <div className="quick-actions">
+            <button onClick={() => setActive('Students')}><span><Plus size={19}/></span><strong>Add student</strong><small>New registration</small></button>
+            <button onClick={() => setActive('Fees')}><span><IndianRupee size={19}/></span><strong>Record fee</strong><small>Update payment</small></button>
+            <button onClick={() => setActive('Reminders')}><span><Bell size={19}/></span><strong>Due list</strong><small>Pending accounts</small></button>
+          </div>
+          <div className="app-section-heading recent-heading"><div><h2>Fee follow-up</h2><p>Students with an outstanding balance</p></div><button onClick={() => setActive('Fees')}>See all <ChevronRight size={15}/></button></div>
+          <div className="home-due-list">{pending.slice(0,4).map(s => <div className="home-due-row" key={s.id}><span className="mini-avatar">{s.name.slice(0,1).toUpperCase()}</span><div><strong>{s.name}</strong><small>{s.className} · {s.batch}</small></div><b>{money(Math.max(0, feeTotal(s) - (s.paidAmount || 0)))}</b></div>)}{!pending.length && <div className="app-empty"><ShieldCheck size={25}/><strong>All clear</strong><span>No outstanding balances in active records.</span></div>}</div>
+          <div className="app-data-note"><ShieldCheck size={16}/><span>Device preview mode · Records are currently saved on this device.</span></div>
+        </section>}
+        {active === 'Students' && <StudentManagement/>}
+        {active === 'Fees' && <FeesManagement/>}
+        {active === 'Settings' && <SettingsManagement/>}
+        {active === 'Reminders' && <section className="utility-screen">
+          <div className="utility-heading"><span className="app-eyebrow">PAYMENT FOLLOW-UP</span><h1>Due reminders</h1><p>Accounts that still have an outstanding balance.</p></div>
+          <div className="reminder-summary"><div><small>Pending students</small><strong>{pending.length}</strong></div><div><small>Total balance</small><strong>{money(dueAmount)}</strong></div></div>
+          <div className="utility-list">{pending.map(s => <article className="reminder-card" key={s.id}><div className="reminder-card-top"><span className="mini-avatar">{s.name.slice(0,1).toUpperCase()}</span><div><strong>{s.name}</strong><small>{s.className} · {s.batch}</small></div><span className="due-chip"><CircleAlert size={13}/> Due</span></div><div className="reminder-card-bottom"><span>{s.feeType} fee · {s.mobile}</span><strong>{money(Math.max(0, feeTotal(s) - (s.paidAmount || 0)))}</strong></div><button onClick={() => setActive('Fees')}>Record payment <ChevronRight size={14}/></button></article>)}{!pending.length && <div className="app-empty"><ShieldCheck size={28}/><strong>No pending balances</strong><span>New due accounts will appear here.</span></div>}</div>
+          <p className="app-data-note"><Bell size={15}/><span>This is an in-app due list, not an automatic phone notification. Background reminders need a separate tested notification setup.</span></p>
+        </section>}
+        {active === 'Reports' && <section className="utility-screen">
+          <div className="utility-heading"><span className="app-eyebrow">COACHING INSIGHTS</span><h1>Reports</h1><p>Review totals and export a student fee register.</p></div>
+          <div className="report-summary"><article><Users size={19}/><small>Total records</small><strong>{students.length}</strong></article><article><IndianRupee size={19}/><small>Total collected</small><strong>{money(totalPaid)}</strong></article><article><WalletCards size={19}/><small>Outstanding</small><strong>{money(dueAmount)}</strong></article></div>
+          <div className="report-export-card"><div className="export-icon"><Download size={22}/></div><div><strong>Student fee register</strong><p>CSV spreadsheet with student, class, fee, paid and balance columns. Aadhaar is excluded.</p></div><button onClick={exportCsv}><Download size={16}/> Export CSV</button></div>
+          <div className="report-note"><ShieldCheck size={17}/><span>Exports do not include Aadhaar details. PDF/Excel and date-range reports are not yet implemented.</span></div>
+        </section>}
       </main>
+      <nav className="bottom-navigation" aria-label="Main navigation">
+        {nav.map(({id,label,icon:Icon}) => <button key={id} className={active === id ? 'bottom-nav-item active' : 'bottom-nav-item'} onClick={() => { setActive(id); setRefreshKey(v => v + 1) }} aria-current={active === id ? 'page' : undefined}><span className="bottom-nav-icon"><Icon size={20} strokeWidth={active === id ? 2.4 : 1.9}/>{id === 'Reminders' && pending.length > 0 && <i/>}</span><small>{label}</small></button>)}
+      </nav>
     </div>
   )
 }
-
 export default App
