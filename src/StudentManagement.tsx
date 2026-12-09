@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { ArrowLeft, CalendarDays, ChevronRight, Plus, Search, UserRound, Users, X } from 'lucide-react'
 
 type FeeType = 'Monthly' | 'Yearly' | 'Course'
@@ -36,7 +36,7 @@ export default function StudentManagement() {
   function update<K extends keyof typeof emptyForm>(key: K, value: typeof emptyForm[K]) {
     setForm(prev => ({ ...prev, [key]: value }))
   }
-  function saveStudent(event: React.FormEvent<HTMLFormElement>) {
+  function saveStudent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     if (!form.name.trim() || !/^\d{10}$/.test(form.mobile) || !form.father.trim() || !form.className.trim() || !form.aadhaar.trim()) {
