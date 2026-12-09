@@ -52,7 +52,6 @@ function App() {
     URL.revokeObjectURL(url)
   }
 
-  const pageTitle = active === 'Home' ? 'Overview' : active
   return (
     <div className="mobile-app-shell">
       <header className="app-topbar">
