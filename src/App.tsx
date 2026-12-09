@@ -99,7 +99,6 @@ function App() {
               <h1>{active}</h1>
               <p>This section is planned and will be built in the next development phase.</p>
               {active === 'Reports' && <div className="placeholder-detail"><Download size={18} /> PDF and spreadsheet exports will be added after fee records are ready.</div>}
-              {active === 'Settings' && <div className="placeholder-detail"><ShieldCheck size={18} /> Database access and backup settings will be configured before real student data is entered.</div>}
               <button className="secondary-button" onClick={() => setActive('Overview')}>Back to overview</button>
             </section>
           )}
