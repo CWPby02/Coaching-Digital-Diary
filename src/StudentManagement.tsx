@@ -55,8 +55,9 @@ export default function StudentManagement() {
       setError('Aadhaar number must contain 12 digits.')
       return
     }
+    const { aadhaar, ...safeForm } = form
     const student: Student = {
-      ...form, id: crypto.randomUUID(), aadhaar: form.aadhaar.replace(/\s/g, ''),
+      ...safeForm, id: crypto.randomUUID(), aadhaarLast4: aadhaar.replace(/\s/g, '').slice(-4),
       feeAmount: Number(form.feeAmount || 0), admissionFee: Number(form.admissionFee || 0),
       totalCourseFee: Number(form.totalCourseFee || 0), paidAmount: Number(form.paidAmount || 0),
       status: 'Active', createdAt: new Date().toISOString(),
