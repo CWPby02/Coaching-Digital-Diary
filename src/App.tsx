@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   Activity, Bell, BookOpen, CalendarDays, ChevronRight, CircleHelp,
-  ClipboardList, Download, IndianRupee, LayoutDashboard, Menu, Search,
+  ClipboardList, Download, IndianRupee, LayoutDashboard, Menu,
   Settings, ShieldCheck, Users, Wallet, X,
 } from 'lucide-react'
 import { isFirebaseConfigured } from './lib/firebase'
@@ -21,7 +21,6 @@ const navigation: { label: Section; icon: typeof LayoutDashboard }[] = [
 function App() {
   const [active, setActive] = useState<Section>('Overview')
   const [menuOpen, setMenuOpen] = useState(false)
-  const [query, setQuery] = useState('')
 
   return (
     <div className="app-shell">
@@ -93,7 +92,6 @@ function App() {
               <div className="eyebrow">COACHING DIGITAL DIARY</div>
               <h1>{active}</h1>
               <p>This section is planned and will be built in the next development phase.</p>
-              {active === 'Students' && <div className="search-box"><Search size={17} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search student records (coming soon)" /><button onClick={() => setQuery('')} aria-label="Clear search"><X size={16} /></button></div>}
               {active === 'Reports' && <div className="placeholder-detail"><Download size={18} /> PDF and spreadsheet exports will be added after fee records are ready.</div>}
               {active === 'Settings' && <div className="placeholder-detail"><ShieldCheck size={18} /> Database access and backup settings will be configured before real student data is entered.</div>}
               <button className="secondary-button" onClick={() => setActive('Overview')}>Back to overview</button>
