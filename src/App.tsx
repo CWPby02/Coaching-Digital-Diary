@@ -6,6 +6,8 @@ import {
 } from 'lucide-react'
 import { isFirebaseConfigured } from './lib/firebase'
 import StudentManagement from './StudentManagement'
+import FeesManagement from './FeesManagement'
+import SettingsManagement from './SettingsManagement'
 
 type Section = 'Overview' | 'Students' | 'Fees' | 'Reminders' | 'Reports' | 'Settings'
 
@@ -86,6 +88,10 @@ function App() {
             </>
           ) : active === 'Students' ? (
             <StudentManagement />
+          ) : active === 'Fees' ? (
+            <FeesManagement />
+          ) : active === 'Settings' ? (
+            <SettingsManagement />
           ) : (
             <section className="section-placeholder">
               <div className="placeholder-icon">{(() => { const Icon = navigation.find(item => item.label === active)?.icon ?? CircleHelp; return <Icon size={25} /> })()}</div>
