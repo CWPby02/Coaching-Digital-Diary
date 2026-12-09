@@ -5,6 +5,7 @@ import {
   Settings, ShieldCheck, Users, Wallet, X,
 } from 'lucide-react'
 import { isFirebaseConfigured } from './lib/firebase'
+import StudentManagement from './StudentManagement'
 
 type Section = 'Overview' | 'Students' | 'Fees' | 'Reminders' | 'Reports' | 'Settings'
 
@@ -84,6 +85,8 @@ function App() {
 
               <section className="setup-banner"><div className="setup-symbol"><ShieldCheck size={20} /></div><div><strong>Foundation is ready for the next phase</strong><span>Student data, fee plans and secure Firebase access will be connected step by step.</span></div><span className="setup-tag">PHASE 1</span></section>
             </>
+          ) : active === 'Students' ? (
+            <StudentManagement />
           ) : (
             <section className="section-placeholder">
               <div className="placeholder-icon">{(() => { const Icon = navigation.find(item => item.label === active)?.icon ?? CircleHelp; return <Icon size={25} /> })()}</div>
