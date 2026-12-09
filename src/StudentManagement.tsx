@@ -106,7 +106,7 @@ export default function StudentManagement() {
         {field('Date of birth', 'dob', 'date')}
         <label className="student-field">Class<i>*</i><select value={form.className} required onChange={e => {
           const plan = classPlans.find(item => item.name === e.target.value)
-          setForm(prev => ({ ...prev, className: e.target.value, batch: '', feeType: plan?.feeType ?? prev.feeType, feeAmount: plan ? String(plan.feeAmount) : '' }))
+          setForm(prev => ({ ...prev, className: e.target.value, batch: '', feeType: plan?.feeType ?? prev.feeType, feeAmount: plan ? String(plan.feeAmount) : '', totalCourseFee: plan?.feeType === 'Course' ? String(plan.feeAmount) : prev.totalCourseFee }))
         }}><option value="">Select class</option>{classPlans.map(plan => <option key={plan.id} value={plan.name}>{plan.name}</option>)}</select>{!classPlans.length && <small>Add classes in Settings first.</small>}</label>
         <label className="student-field">Batch time<i>*</i><select value={form.batch} required disabled={!selectedClassPlan} onChange={e => update('batch', e.target.value)}><option value="">Select batch</option>{selectedClassPlan?.batches.map(batch => <option key={batch}>{batch}</option>)}</select><small>Only timings for the selected class are shown.</small></label>
         <label className="student-field">Joining year<select value={form.joiningYear} onChange={e => update('joiningYear', e.target.value)}><option>2026-2027</option><option>2026-2028</option><option>2027-2028</option><option>2027-2029</option></select></label>
